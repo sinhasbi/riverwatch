@@ -1,4 +1,4 @@
-import { Layers3, LayoutDashboard, Video } from 'lucide-vue-next'
+import { Layers3, LayoutDashboard } from 'lucide-vue-next'
 import type { DashboardView } from '~/shared/dashboard'
 
 export const dashboardViews = {
@@ -14,10 +14,4 @@ export const dashboardViews = {
     icon: Layers3,
     description: '依事件日期查閱水利署歷史淹水調查。',
   },
-  camera: {
-    label: 'CCTV 影像',
-    title: 'CCTV 影像',
-    icon: Video,
-    description: '透過 HLS 串流查看監控影像。',
-  },
-} satisfies Record<DashboardView, { label: string; title: string; icon: typeof Video; description: string }>
+} satisfies Record<DashboardView, { label: string; title: string; icon: typeof LayoutDashboard; description: string }>

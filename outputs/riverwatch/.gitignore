@@ -6,7 +6,6 @@ node_modules/
 dist/
 .env
 .env.*
-!.env.example
 .vercel/
 *.log
 AGENTS.md

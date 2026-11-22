@@ -21,7 +21,6 @@ export default defineNuxtConfig({
     }
   },
   css: ['~/assets/dashboard.css'],
-  runtimeConfig: { public: { cameraUrl: '' } },
   app: {
     head: {
       title: '智慧河川監控平台 | RiverWatch',

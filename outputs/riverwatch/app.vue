@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Video } from "lucide-vue-next";
 import type { DashboardView } from "~/shared/dashboard";
 
 const view = ref<DashboardView>("overview");
@@ -32,13 +31,6 @@ const { hours, rainTotal, station, status, end, water, rain, rainAvailable } =
       :rain-available="rainAvailable"
     />
 
-    <FloodHistoryPanel v-else-if="view === 'flood'" />
-
-    <section v-else class="panel">
-      <header class="panel-head">
-        <h2><Video :size="19" />串流播放器</h2>
-      </header>
-      <ClientOnly><LazyCameraPanel /></ClientOnly>
-    </section>
+    <FloodHistoryPanel v-else />
   </DashboardShell>
 </template>
