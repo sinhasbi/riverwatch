@@ -1,0 +1,12 @@
+node_modules/
+.nuxt/
+.nuxt-sites/
+.output/
+.output-sites/
+dist/
+.env
+.env.*
+!.env.example
+.vercel/
+*.log
+AGENTS.md
