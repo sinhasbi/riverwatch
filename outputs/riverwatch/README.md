@@ -86,16 +86,14 @@ Nitro 透過 `GET /api/flood-history` 提供官方 KML，並快取一小時。�
 
 正式環境可設定與 `.env.example` 同名的環境變數。若部署在 Sites，請在 Sites 環境變數設定；Node.js 部署若經過反向代理，需允許 `/ws` 的 HTTP Upgrade。
 
-### GitHub Actions 與 Vercel
+### Vercel
 
-每次 push 和 pull request 都會在 Docker 內執行 `npm ci`、型別檢查、存在時執行測試，以及使用 Nitro Vercel preset 建置。只有 `main` 的檢查通過後，GitHub Actions 才會把同一份建置產物部署到 Vercel 正式環境。Vercel 的 Git 自動部署已在 `vercel.json` 停用，部署由 GitHub Actions 控制。
+在 Vercel 匯入 Git 儲存庫，將 Root Directory 設為包含本專案 `package.json` 的目錄，並使用 Nuxt 框架預設。Vercel 會使用 Nitro 的 `vercel` preset 建置。若要指定預設 CCTV 串流，可在 Vercel 的環境變數設定 `NUXT_PUBLIC_CAMERA_URL`。
+
+可在本機用相同的 preset 建置：
 
 ```sh
-docker buildx build --target vercel-output --output type=local,dest=.vercel .
+npm run build -- --preset vercel
 ```
 
-首次部署需在 Vercel 建立專案，並於 GitHub 儲存庫的 **Settings → Secrets and variables → Actions** 新增 `VERCEL_TOKEN`、`VERCEL_ORG_ID` 和 `VERCEL_PROJECT_ID`。其中 `VERCEL_ORG_ID` 是 Vercel 專案所屬的帳號或團隊 ID。若要指定預設 CCTV 串流，可在 Vercel 的 Production 環境設定 `NUXT_PUBLIC_CAMERA_URL`。設定完成後，可在 **Actions → Docker CI and Vercel deployment** 手動執行 `main`，部署網址會顯示在執行摘要。
-
-如需在合併前強制通過檢查，可在 GitHub 為 `main` 設定分支規則，並將 `Docker CI` 設為必要狀態檢查。
-
-Vercel 版以 HTTP API 提供資料。此專案目前使用的 Nitro Vercel preset 未接上 WebSocket 升級，瀏覽器會透過 HTTP 備援每 60 秒更新。水位歷史仍在執行個體記憶體累積，可能受正式環境重啟及擴縮影響。
+Vercel 建置使用 Node.js 入口，把 `/ws` 的 WebSocket 握手交給 Nitro 的路由處理。請在 Vercel 專案啟用 Fluid Compute，尤其是使用預先建置產物部署時。部署後在瀏覽器開發者工具的 **Network → WS** 檢查 `/ws` 是否回傳 `101 Switching Protocols`，並在 **Messages** 確認送出 `snapshot` 後有收到快照。連線中斷時，瀏覽器會嘗試重連，並以 HTTP 備援每 60 秒更新。水位歷史仍在執行個體記憶體累積，可能受正式環境重啟及擴縮影響。
