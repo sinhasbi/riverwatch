@@ -60,7 +60,6 @@ export function useRiverMap(host: Ref<HTMLElement | null>) {
       preferCanvas: true,
       minZoom: 7,
       maxZoom: 18,
-      scrollWheelZoom: false,
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer(basemapUrl, {

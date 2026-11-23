@@ -4,7 +4,7 @@ import type { Snapshot, Station, Point } from '../../shared/river'
 type Row = Record<string, string | number | boolean | null | undefined>
 const source = 'https://opendata.wra.gov.tw/api/v2/'
 const resources = {
-  water: '73c4c3de-4045-4765-abeb-89f9f9cd5ff0',
+  water: '4',
   station: 'c4acc691-7416-40ca-9464-292c0c00da92',
   rain: '01a17b56-ba21-72cd-ae77-3d058fe5680f'
 }

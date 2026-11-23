@@ -31,7 +31,7 @@ const observedAt = computed(() => {
           <ClientOnly><span v-if="observedAt">· 水位觀測 {{ observedAt }}</span></ClientOnly>
         </p>
       </div>
-      <div class="range" aria-label="圖表時間範圍">
+      <div v-if="station" class="range" aria-label="圖表時間範圍">
         <button
           v-for="option in trendHours"
           :key="option"
@@ -69,5 +69,6 @@ const observedAt = computed(() => {
         </ClientOnly>
       </div>
     </div>
+    <p v-else class="empty-list">請從地圖或測站清單選取測站。</p>
   </section>
 </template>

@@ -13,12 +13,12 @@ export function demoSnapshot(now = Date.now()): Snapshot {
   const end = Math.floor(now / 3600_000) * 3600_000
   const stations = rows.map(([name, river, lat, lng, value], index): Station => ({
     id: 'DEMO-' + (index + 1), name, river, lat, lng, thresholds: [5.2, 4.4, 4.2],
-    water: Array.from({length: 48}, (_, i): Point => [
+    water: Array.from({ length: 48 }, (_, i): Point => [
       end - (47 - i) * 3600_000, +(value + Math.sin((i - 47) / 4) * .29 + Math.sin((i - 47) * 1.6) * .09).toFixed(2)
     ]),
-    rain: Array.from({length: 48}, (_, i): Point => [
+    rain: Array.from({ length: 48 }, (_, i): Point => [
       end - (47 - i) * 3600_000, +Math.max(0, Math.sin(i / 4 + index * .2) * 6 + Math.cos(i * 1.1) * 2 - 2).toFixed(1)
     ])
   }))
-  return {stations, fetchedAt: now, source: 'demo', rainAvailable: true}
+  return { stations, fetchedAt: now, source: 'demo', rainAvailable: true }
 }

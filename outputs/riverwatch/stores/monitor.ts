@@ -3,7 +3,7 @@ import { demoSnapshot } from '~/shared/demo'
 import { stationStatus, type MonitorConnection, type Snapshot, type Status } from '~/shared/river'
 export const useMonitor = defineStore('monitor', () => {
   const snapshot = shallowRef<Snapshot>(demoSnapshot())
-  const selectedId = ref('DEMO-4')
+  const selectedId = ref('')
   const query = ref('')
   const filter = ref<Status | 'all'>('all')
   const connection = ref<MonitorConnection>('connecting')
@@ -20,7 +20,7 @@ export const useMonitor = defineStore('monitor', () => {
     if (data.source === snapshot.value.source && data.fetchedAt < snapshot.value.fetchedAt && data.source !== 'demo') return
     statusTime.value = Date.now()
     snapshot.value = data
-    if (!selected.value) selectedId.value = (data.stations.find(s => s.name.includes('台北橋') || s.name.includes('臺北橋')) || data.stations[0])?.id ?? ''
+    if (selectedId.value && !selected.value) selectedId.value = ''
   }
   return {
     snapshot,
