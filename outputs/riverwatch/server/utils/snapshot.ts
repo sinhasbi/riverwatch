@@ -8,6 +8,7 @@ const resources = {
   station: 'c4acc691-7416-40ca-9464-292c0c00da92',
   rain: '01a17b56-ba21-72cd-ae77-3d058fe5680f'
 }
+type Resource = keyof typeof resources
 let snapshot: Snapshot | undefined
 let inFlight: Promise<Snapshot> | undefined
 let catalog: { expires: number; rows: Row[] } | undefined
@@ -21,19 +22,68 @@ function timestamp(value: string) {
 }
 
 // API
-async function rows(id: string) {
-  const data = await $fetch<Row[]>(source + id, { query: { format: 'JSON', limit: 10000 }, timeout: 9500, retry: 0 })
-  if (!Array.isArray(data) || !data.length) throw new Error('WRA empty dataset')
-  return data
+async function rows(resource: Resource): Promise<Row[]> {
+  const startedAt = Date.now()
+  const response = await $fetch.raw<unknown>(source + resources[resource], {
+    query: { format: 'JSON', limit: 10000 },
+    signal: AbortSignal.timeout(9500),
+    retry: 0,
+    ignoreResponseError: true,
+  }).catch((error: unknown) => {
+    const cause = error instanceof Error ? error.cause : undefined
+    const networkCause = cause instanceof Error ? cause.cause ?? cause : undefined
+    const code = networkCause instanceof Error && 'code' in networkCause ? networkCause.code : undefined
+    console.warn('[Snapshot] Upstream request failed', {
+      resource,
+      durationMs: Date.now() - startedAt,
+      errorName: error instanceof Error ? error.name : undefined,
+      causeName: cause instanceof Error ? cause.name : undefined,
+      causeCode: typeof code === 'string' && /^[A-Z0-9_]+$/.test(code) ? code : undefined,
+    })
+    throw new Error(`WRA ${resource} request failed`)
+  })
+
+  const data = response._data
+  const validRows = Array.isArray(data)
+    ? data.filter((row): row is Row => row !== null && typeof row === 'object' && !Array.isArray(row))
+    : []
+
+  if (!response.ok || !validRows.length || (Array.isArray(data) && validRows.length !== data.length)) {
+    const reason = !response.ok ? 'http_error'
+      : Array.isArray(data) ? (data.length ? 'invalid_rows' : 'empty_dataset')
+      : data === undefined || data === null || data === '' ? 'empty_body'
+      : 'invalid_format'
+    const supportId = typeof data === 'string'
+      ? data.match(/Your support ID is:\s*(\d{1,32})\b/i)?.[1]
+      : undefined
+    console.warn('[Snapshot] Upstream response issue', {
+      resource,
+      reason,
+      status: response.status,
+      contentType: response.headers.get('content-type'),
+      contentLength: response.headers.get('content-length'),
+      bodyBytes: typeof data === 'string' ? Buffer.byteLength(data) : undefined,
+      retryAfter: response.headers.get('retry-after'),
+      durationMs: Date.now() - startedAt,
+      supportId,
+      rowCount: Array.isArray(data) ? data.length : undefined,
+      validRowCount: validRows.length,
+    })
+    if (!response.ok || !validRows.length) throw new Error(`WRA ${resource}: ${reason}`)
+  }
+  return validRows
 }
 async function stations() {
   if (catalog && catalog.expires > Date.now()) return catalog.rows
   try {
-    const data = await rows(resources.station)
+    const data = await rows('station')
     catalog = { expires: Date.now() + 86400_000, rows: data }
     return data
   } catch (err) {
-    if (catalog) return catalog.rows
+    if (catalog) {
+      console.warn('[Snapshot] Using expired station catalog')
+      return catalog.rows
+    }
     throw err
   }
 }
@@ -49,7 +99,10 @@ function extract(target: Map<string, Map<number, number>>, id: string, oldest: n
 async function refresh(): Promise<Snapshot> {
   const now = Date.now()
   const [water, meta, rainResult] = await Promise.all([
-    rows(resources.water), stations(), rows(resources.rain).catch(() => null)
+    rows('water'), stations(), rows('rain').catch(() => {
+      console.warn('[Snapshot] Continuing without rainfall data')
+      return null
+    })
   ])
   const cutoff = now - 48 * 3600_000
   for (const [id, points] of history) {
@@ -101,7 +154,14 @@ async function refresh(): Promise<Snapshot> {
       rain: extract(rain, id, cutoff)
     })
   }
-  if (!result.length) throw new Error('No matching WRA stations')
+  if (!result.length) {
+    console.warn('[Snapshot] No matching WRA stations', {
+      waterRowCount: water.length,
+      stationRowCount: meta.length,
+      reportedStationCount: reported.size,
+    })
+    throw new Error('No matching WRA stations')
+  }
   return { stations: result, source: 'live', fetchedAt: now, rainAvailable: Boolean(rainResult) }
 }
 export async function getSnapshot(): Promise<Snapshot> {
@@ -111,9 +171,14 @@ export async function getSnapshot(): Promise<Snapshot> {
   inFlight = refresh().then(result => {
     nextAttempt = Date.now() + 60_000
     return snapshot = result
-  }).catch(() => {
+  }).catch((error: unknown) => {
     nextAttempt = Date.now() + 30_000
-    return snapshot = { ...(snapshot?.source === 'live' ? snapshot : demoSnapshot()), degraded: true }
+    const fallback = snapshot?.source === 'live' ? snapshot : demoSnapshot()
+    console.warn('[Snapshot] Refresh failed; serving fallback', {
+      fallback: fallback.source === 'live' ? 'last_live' : 'demo',
+      errorName: error instanceof Error ? error.name : undefined,
+    })
+    return snapshot = { ...fallback, degraded: true }
   }).finally(() => { inFlight = undefined })
   return inFlight
 }
