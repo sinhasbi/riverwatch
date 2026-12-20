@@ -1,4 +1,5 @@
 import { getSnapshot } from '../utils/snapshot'
+
 export default defineWebSocketHandler({
   async message(peer, message) {
     if (message.text() !== 'snapshot') return

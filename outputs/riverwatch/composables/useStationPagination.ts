@@ -10,7 +10,7 @@ export function useStationPagination() {
   })
 
   watch(
-    [() => monitor.query, () => monitor.filter, () => monitor.snapshot.source],
+    [() => monitor.query, () => monitor.filter, () => monitor.snapshot?.source],
     () => { page.value = 1 },
   )
   watch(pageCount, count => { page.value = Math.min(page.value, count) })

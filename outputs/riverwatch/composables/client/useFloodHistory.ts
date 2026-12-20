@@ -1,9 +1,20 @@
-import type Feature from 'ol/Feature'
+import Feature from 'ol/Feature'
 import KML from 'ol/format/KML'
+import Polygon from 'ol/geom/Polygon'
+import { fromLonLat } from 'ol/proj'
 
 interface FloodEvent {
   name: string
   features: Feature[]
+}
+
+function createDemoFeatures(): Feature[] {
+  // 在近海放置幾何範例，避開實際聚落。
+  const ring = [
+    [119.89, 23.12], [119.93, 23.10], [119.98, 23.13],
+    [119.96, 23.17], [119.91, 23.16], [119.89, 23.12],
+  ].map(point => fromLonLat(point))
+  return [new Feature(new Polygon([ring]))]
 }
 
 function parseHistory(archive: string) {
@@ -28,6 +39,7 @@ function parseHistory(archive: string) {
     const date = `${Number(match[1]) + 1911}-${match[2]}-${match[3]}`
     const features = format.readFeatures(event, { featureProjection: 'EPSG:3857' })
       .filter(feature => feature.getGeometry())
+    if (!features.length) continue
 
     // 各資料夾可能重複使用同一個 Placemark ID。
     for (const feature of features) feature.setId(undefined)
@@ -44,25 +56,30 @@ export function useFloodHistory() {
   const history = shallowRef(new Map<string, FloodEvent[]>())
   const date = ref('')
   const loading = ref(true)
-  const failed = ref(false)
+  const isDemo = ref(false)
   const controller = new AbortController()
+  const demoFeatures = createDemoFeatures()
 
   const dates = computed(() => [...history.value.keys()].sort().reverse())
   const events = computed(() => history.value.get(date.value) ?? [])
-  const features = computed(() => events.value.flatMap(event => event.features))
+  const features = computed(() => isDemo.value
+    ? demoFeatures
+    : events.value.flatMap(event => event.features))
 
   async function load() {
     loading.value = true
-    failed.value = false
     try {
       const archive = await $fetch<string>('/api/flood-history', {
-        responseType: 'text', signal: controller.signal, timeout: 20000, retry: 0,
+        responseType: 'text',
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+        retry: 0,
       })
       if (controller.signal.aborted) return
       history.value = parseHistory(archive)
       date.value = dates.value[0] ?? ''
+      isDemo.value = false
     } catch {
-      if (!controller.signal.aborted) failed.value = true
+      if (!controller.signal.aborted) isDemo.value = true
     } finally {
       if (!controller.signal.aborted) loading.value = false
     }
@@ -70,5 +87,5 @@ export function useFloodHistory() {
 
   onMounted(load)
   onBeforeUnmount(() => controller.abort())
-  return { date, dates, events, features, loading, failed, reload: load }
+  return { date, dates, events, features, loading, isDemo, reload: load }
 }

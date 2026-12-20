@@ -50,18 +50,20 @@ flowchart LR
 | `components/*.client.vue`、`composables/client/` | 地圖與圖表在瀏覽器端掛載。各自的 composable 管理第三方函式庫的初始化、狀態同步及卸載清理。 |
 | `composables/useLiveMonitor.ts`、`composables/useStationPagination.ts`、`composables/useStationTrends.ts` | 管理即時連線與手動更新、測站分頁及趨勢區間。 |
 | `stores/monitor.ts` | 管理快照、連線狀態、搜尋、篩選與選取。總覽地圖、測站清單及圖表共享同一筆選取狀態。 |
-| `shared/`、`utils/trendChartOptions.ts` | 共用資料型別、測站狀態規則、示範資料和底圖網址，以及 ECharts 圖表設定。 |
-| `server/utils/snapshot.ts`、`server/api/`、`server/routes/` | 整理水利署資料及維護快取，供 HTTP 與 WebSocket 共用。 |
+| `shared/`、`utils/trendChartOptions.ts` | 共用資料型別、測站狀態規則和底圖網址，以及 ECharts 圖表設定。 |
+| `server/utils/`、`server/api/`、`server/routes/` | `wraRows` 取得上游資料，`assembleSnapshot` 轉換測站與觀測值，`snapshot` 管理 HTTP 和 WebSocket 共用的快照與快取。 |
 | `server/api/flood-history.get.ts`、`composables/client/useFloodHistory.ts`、`composables/client/useFloodMap.ts` | 快取官方 KML、解析事件日期與圖形，並在切換日期時更新地圖。 |
 
 ## API 與資料行為
 
 - Nitro 抓取水位、站況與集水區雨量，依站號關聯資料，並將測站座標由 TWD97 TM2 轉成 WGS84。[即時水位](https://data.gov.tw/dataset/25768) · [測站站況](https://data.gov.tw/dataset/22227) · [集水區雨量](https://data.gov.tw/dataset/178989)
 - 瀏覽器以 `GET /api/snapshot` 取得初始快照，手動重新整理也使用此端點。WebSocket 連線後，客戶端以 `snapshot` 訊息取得快照，並每 60 秒更新。斷線時以 HTTP 備援並嘗試重連。
-- 上游水位來源中斷時，伺服器優先回傳最近一份官方快照並標示「上游中斷 · 暫存資料」。尚無官方快照時會回傳示範資料。
+- HTTP 和 WebSocket 共用進行中的請求，結果由 Pinia 更新，畫面從 store 讀取。上游中斷時優先保留最近成功的實測資料，標示暫存並保留原更新時間。若從未成功，使用 `source: 'demo'` 示範快照，畫面標示非實測。恢復後實測會完全取代示範，兩者的歷史紀錄不混用。只有雨量缺失時保留實測水位，不填入模擬雨量。
 - 水位歷史在伺服器記憶體累積，最多保留 48 小時。重啟或切換執行個體後會重新累積。每站顯示自己的觀測時間，水位超過 3 小時或缺少警戒值時顯示「未判定」。雨量來源中斷時，趨勢面板顯示對應狀態。
 
 ## 歷史淹水資料
+
+若 KML 下載或解析失敗，前端會標示並繪製虛構的示範區域，可按重試取得官方資料。
 
 Nitro 透過 `GET /api/flood-history` 提供官方 KML，並快取一小時。瀏覽器從事件名稱讀取民國年月日並轉成西元日期。日期選單只列有完整日期的事件，以最新日期為預設。同日若有多筆事件，地圖會一併顯示。資料屬於不定期更新的大尺度調查，未列出的日期仍可能發生淹水。[水利署歷史淹水資料](https://data.gov.tw/dataset/25770)
 
@@ -74,7 +76,31 @@ Nitro 透過 `GET /api/flood-history` 提供官方 KML，並快取一小時。�
 | `npm start` | 啟動 Node.js 正式伺服器。 |
 | `npm run build:sites` | 使用 Nitro Cloudflare preset 建置 Sites 版本，打包到 `dist/server/`。 |
 
-目前未設定自動化測試指令。驗證介面時，可在總覽搜尋並切換測站、切換 6／24／48 小時區間，再到歷史淹水頁切換日期，確認事件、圖形和地圖視角一起更新。另可透過瀏覽器開發工具確認 `/api/snapshot`、`/ws` 以及 WebSocket 斷線時的 HTTP 備援。
+### 即時資料驗收
+
+使用 Docker Compose v2 重新建立服務，避免沿用上次執行的記憶體快取。建置時排除本機產物與資料目錄。健康檢查只讀首頁，實際資料由 smoke 服務另行驗證。
+
+優先驗證 Vercel 版本。以下指令會建置 Nuxt 的 Vercel 輸出，啟動函式與靜態檔服務，網頁位於 http://127.0.0.1:3001 。示範及降級快照均無法通過即時驗收。
+
+```sh
+docker compose up -d --build --wait --force-recreate riverwatch-vercel
+docker compose run --rm --build smoke-vercel
+docker compose logs riverwatch-vercel
+docker compose --profile vercel down
+```
+
+本機容器使用本機出口網路。部署後還需用 `npm run check:live -- https://實際部署網域` 驗證 Vercel 對外連線與 WebSocket。若要單獨驗證一般 Node.js 版本，可執行下列指令。
+
+```sh
+docker compose up -d --build --wait --force-recreate riverwatch
+docker compose run --rm --build smoke
+docker compose logs riverwatch
+docker compose down
+```
+
+也可使用 Node.js 24 執行 `npm run build` 及 `npm start`，在另一個終端執行 `npm run check:live -- http://127.0.0.1:3000`。測試會同時讀取 HTTP 快照、WebSocket 和歷史淹水 KML。兩份快照須一致、有測站座標、最近三小時內至少一筆水位及可對應的雨量，KML 須含有日期與多邊形座標。上游中斷、暫存快照或缺少雨量時指令會以非零狀態結束。
+
+驗證介面時，可在總覽搜尋並切換測站、切換 6／24／48 小時區間，再到歷史淹水頁切換日期，確認事件、圖形和地圖視角一起更新。
 
 Node.js 部署若經過反向代理，需允許 `/ws` 的 HTTP Upgrade。
 

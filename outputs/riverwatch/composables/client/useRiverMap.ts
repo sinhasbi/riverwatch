@@ -10,11 +10,9 @@ export function useRiverMap(host: Ref<HTMLElement | null>) {
   let observer: ResizeObserver | undefined;
   const points = new Map<string, L.CircleMarker>();
   const renderer = L.canvas({ padding: 0.35 });
-  const initial: L.LatLngTuple = [25.057, 121.514];
   function reset() {
-    if (!map) return;
-    if (monitor.snapshot.source === "live") map.setView([23.65, 120.95], 8);
-    else map.setView(initial, 12);
+    if (monitor.isDemo) map?.setView([25.057, 121.514], 12);
+    else map?.setView([23.65, 120.95], 8);
   }
   function draw() {
     if (!map) return;
@@ -79,7 +77,7 @@ export function useRiverMap(host: Ref<HTMLElement | null>) {
     draw();
   });
   watch(() => [monitor.visible, monitor.statuses, monitor.selectedId], draw);
-  watch(() => monitor.snapshot.source, reset);
+  watch(() => monitor.isDemo, reset);
   watch(
     () => monitor.selectedId,
     () => {

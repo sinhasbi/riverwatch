@@ -17,7 +17,10 @@ function resetView() {
         <h2>
           <MapIcon :size="19" />河川監測地圖
         </h2>
-        <p>{{ monitor.visible.length }} 個測站</p>
+        <p v-if="monitor.snapshot">
+          {{ monitor.visible.length }} 個測站
+          <span v-if="monitor.isDemo" class="badge watch">示範資料 · 非實測</span>
+        </p>
       </div>
       <button class="secondary" @click="resetView">
         <LocateFixed :size="16" />重設視角

@@ -9,9 +9,10 @@ export function useStationTrends() {
     () => monitor.statuses.get(monitor.selectedId) ?? "unknown",
   );
   // 水位、雨量與累計值共用同一個快照時間作為區間終點。
-  const end = computed(() => monitor.snapshot.fetchedAt);
+  const end = computed(() => monitor.snapshot?.fetchedAt ?? 0);
   const start = computed(() => end.value - hours.value * 3600_000);
-  const rainAvailable = computed(() => monitor.snapshot.rainAvailable);
+  const rainAvailable = computed(() => monitor.snapshot?.rainAvailable ?? false);
+  const isDemo = computed(() => monitor.isDemo);
 
   function inRange([time]: Point) {
     return time >= start.value && time <= end.value;
@@ -25,5 +26,5 @@ export function useStationTrends() {
       : "—",
   );
 
-  return { hours, station, status, end, water, rain, rainTotal, rainAvailable };
+  return { hours, station, status, end, water, rain, rainTotal, rainAvailable, isDemo };
 }

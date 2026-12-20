@@ -10,7 +10,10 @@ const { page, pageCount, stations, nextPage, previousPage } = useStationPaginati
     <header class="panel-head">
       <div>
         <h2><MapPin :size="19" />監測站清單</h2>
-        <p>點選測站查看詳細資料</p>
+        <p>
+          點選測站查看詳細資料
+          <span v-if="monitor.isDemo" class="badge watch">示範資料 · 非實測</span>
+        </p>
       </div>
     </header>
 
@@ -25,7 +28,9 @@ const { page, pageCount, stations, nextPage, previousPage } = useStationPaginati
         :selected="station.id === monitor.selectedId"
         @select="monitor.selectedId = $event"
       />
-      <p v-if="!stations.length" class="empty-list">未找到符合條件的測站。</p>
+      <p v-if="!monitor.snapshot && monitor.unavailable" class="empty-list">目前無法取得測站資料。</p>
+      <p v-else-if="!monitor.snapshot" class="empty-list">測站資料載入中。</p>
+      <p v-else-if="!stations.length" class="empty-list">未找到符合條件的測站。</p>
     </div>
 
     <div class="pagination">

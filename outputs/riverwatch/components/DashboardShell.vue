@@ -21,7 +21,12 @@ const current = computed(() => dashboardViews[view.value])
       />
 
       <div class="content">
-        <DashboardHeading :title="current.title" :description="current.description" :snapshot="view === 'flood' ? undefined : monitor.snapshot" />
+        <DashboardHeading
+          :title="current.title"
+          :description="current.description"
+          :snapshot="view === 'overview' ? monitor.snapshot : undefined"
+          :unavailable="monitor.unavailable"
+        />
         <slot />
         <DashboardSources />
       </div>

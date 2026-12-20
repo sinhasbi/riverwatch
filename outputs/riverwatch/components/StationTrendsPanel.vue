@@ -10,6 +10,7 @@ const props = defineProps<{
   water: Point[]
   rain: Point[]
   rainAvailable: boolean
+  isDemo: boolean
 }>()
 const hours = defineModel<TrendHours>('hours', { required: true })
 const observedAt = computed(() => {
@@ -28,7 +29,8 @@ const observedAt = computed(() => {
         </h2>
         <p v-if="station">
           {{ station.river }} · {{ station.id }}
-          <ClientOnly><span v-if="observedAt">· 水位觀測 {{ observedAt }}</span></ClientOnly>
+          <span v-if="isDemo" class="badge watch">示範資料 · 非實測</span>
+          <ClientOnly v-else><span v-if="observedAt">· 水位觀測 {{ observedAt }}</span></ClientOnly>
         </p>
       </div>
       <div v-if="station" class="range" aria-label="圖表時間範圍">

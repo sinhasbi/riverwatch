@@ -2,7 +2,7 @@
 import type { DashboardView } from "~/shared/dashboard";
 
 const view = ref<DashboardView>("overview");
-const { hours, rainTotal, station, status, end, water, rain, rainAvailable } =
+const { hours, rainTotal, station, status, end, water, rain, rainAvailable, isDemo } =
   useStationTrends();
 </script>
 
@@ -29,6 +29,7 @@ const { hours, rainTotal, station, status, end, water, rain, rainAvailable } =
       :water="water"
       :rain="rain"
       :rain-available="rainAvailable"
+      :is-demo="isDemo"
     />
 
     <FloodHistoryPanel v-else />
